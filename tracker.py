@@ -105,7 +105,8 @@ def parse_energy(text):
     'sep?' = zvlášť bez sumy, '' = nejasné."""
     t = text.lower()
     amt = None
-    m = (re.search(r"(?:energi\w*|zálohy?|služb\w*|poplatk\w*)\s*[:\-]?\s*(?:cca\s*|vo výške\s*)?(\d{2,3})\s*(?:€|eur)", t) or
+    m = (re.search(r"\+\s*(\d{2,3})\s*(?:€|eur\w*)(?:\s*/\s*mes\w*\.?)?\s*(?:za\s+|na\s+)?(?:energi|zálohy?\s+na\s+energi)", t) or
+         re.search(r"(?:energi\w*|zálohy?|služb\w*|poplatk\w*)\s*[:\-]?\s*(?:cca\s*|vo výške\s*)?(\d{2,3})\s*(?:€|eur)", t) or
          re.search(r"(\d{2,3})[,.]?-?\s*(?:€|eur\w*)\s*(?:/\s*mes\w*\.?\s*)?(?:za\s+|na\s+|ako\s+)?"
                    r"(?:zálohy?\s+(?:na\s+|za\s+)?)?(?:energi|poplat|služb)", t))
     if m and 20 <= int(m.group(1)) <= 600:
@@ -118,8 +119,10 @@ def parse_energy(text):
         return "sep", amt
     if incl and not amt:
         return "incl", 0
-    if amt and incl:       # „Energie: 240 € (vrátane energií pre 2 osoby)“ = energie zvlášť so sumou
-        return ("sep", amt) if re.search(r"energi\w*\s*[:\-]\s*\d", t) else ("", 0)
+    if amt and incl:       # „Energie: 240 € (vrátane energií pre 2 osoby)“ alebo „650 € vrátane energií / 500 € + 150 € energie“
+        if re.search(r"energi\w*\s*[:\-]\s*\d|\+\s*\d{2,3}\s*(?:€|eur)[^.]{0,20}energi", t):
+            return "sep", amt
+        return "", 0
     if apart:
         return "sep?", 0
     return "", 0
@@ -459,7 +462,7 @@ def enrich(items, today):
     n = ok = 0
     for it in items:
         c = cache.get(it["id"])
-        if c and c.get("v") == 10 and (today - date.fromisoformat(c["d"])).days < DETAIL_TTL:
+        if c and c.get("v") == 11 and (today - date.fromisoformat(c["d"])).days < DETAIL_TTL:
             pass
         elif n < DETAIL_MAX and it.get("url"):
             n += 1
@@ -487,7 +490,7 @@ def enrich(items, today):
                     en, ea = parse_energy(script_text(html))
                 if len(DIAG.setdefault("samples", [])) < 6:
                     DIAG["samples"].append([it["url"], len(t), en, ea, t[:260]])
-                c = {"v": 10, "d": today.isoformat(), "energy": en, "energy_amt": ea,
+                c = {"v": 11, "d": today.isoformat(), "energy": en, "energy_amt": ea,
                      "parking": parse_parking(t), "cond": detail_cond(t)}
                 cache[it["id"]] = c
         if c:
@@ -878,6 +881,7 @@ button.tile:hover{border-color:var(--s1)}summary{cursor:pointer}details.card sum
 <details><summary>Tabuľka po dňoch</summary><div class="scroll">
 <table id="tbl"><thead><tr><th>Dátum</th><th>Aktívne</th><th>Nové</th><th>Zmizli</th></tr></thead><tbody></tbody></table></div></details>
 <p class="note" id="note"></p>
+<p class="note"><b>Medián obsadenia</b> berie len byty, ktoré už zmizli, takže byty, čo visia dlho, v ňom zatiaľ nie sú a číslo vychádza nižšie, než je realita. <b>Odhad obsadenia</b> počíta zo všetkých bytov vrátane tých, čo ešte visia (štandardná metóda Kaplan-Meier). Je bližšie k skutočnosti, no pri málo dátach je len orientačný. „>N dní“ znamená, že viac než polovica bytov visí dlhšie, než sme zatiaľ sledovali.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
 <script>
@@ -999,11 +1003,25 @@ function refresh() {
   const cmp = a => a.length ? fmt(med(a)) + ' € (n=' + a.length + ')' : '–';
   $('pkcmp').textContent = 'Medián ceny za byt ' + pmTxt + ': s parkovaním ' + cmp(base.filter(f => hasP(f) && inWin(f)).map(pr)) +
     ', bez parkovania / neuvedené ' + cmp(base.filter(f => !hasP(f) && inWin(f)).map(pr)) + '.';
+  // Kaplan-Meier: zahrnie aj byty, ktoré zatiaľ visia (ich doba je len spodný odhad), takže nie je skreslený smerom nadol
+  const kmObs = sel.filter(f => !f.init && f.first <= to).map(f => f.last <= CUT ? {d: diff(f.first, f.last) + 1, e: 1} : {d: diff(f.first, T) + 1, e: 0});
+  const km = (() => {
+    if (kmObs.filter(o => o.e).length < 3) return null;
+    const ts = [...new Set(kmObs.filter(o => o.e).map(o => o.d))].sort((x, y) => x - y);
+    let S = 1;
+    for (const t of ts) {
+      const atRisk = kmObs.filter(o => o.d >= t).length, ev = kmObs.filter(o => o.e && o.d === t).length;
+      S *= 1 - ev / atRisk;
+      if (S <= 0.5) return t;
+    }
+    return '>' + Math.max(...kmObs.map(o => o.d));
+  })();
   $('tiles').innerHTML = [
     [act, to === T ? 'aktívnych inzerátov teraz' : 'aktívnych inzerátov k ' + to, 'act'],
     [sum('nw'), 'nových v období', 'new'],
     [sum('gone'), 'zmizlo (obsadených) v období', 'gone'],
-    [durs.length ? fmt(med(durs)) + ' dní' : '–', 'medián obsadenia (n=' + durs.length + ')'],
+    [durs.length ? fmt(med(durs)) + ' dní' : '–', 'medián obsadenia: len byty, ktoré už zmizli (n=' + durs.length + ')'],
+    [km == null ? '–' : (typeof km === 'number' ? km + ' dní' : km + ' dní'), 'odhad obsadenia zo všetkých bytov, aj tých, čo ešte visia (n=' + kmObs.length + ')'],
     [prNow.length ? fmt(med(prNow)) + ' €' : '–', 'medián ceny za byt mesačne, ' + pmTxt + ' (n=' + prNow.length + ')'],
     [eurNow.length ? fmt(med(eurNow)) + ' €/m²' : '–', 'medián za m², ' + pmTxt + ' (n=' + eurNow.length + ')']
   ].map(x => x[2] ? '<button class="tile" data-w="' + x[2] + '"><b>' + x[0] + '</b><span>' + x[1] + ' ▾</span></button>'
