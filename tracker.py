@@ -51,7 +51,8 @@ def lid_of(href):
 DIAG = {"pages": [], "skipped": [], "check": []}      # diagnostika posledného behu (zobrazí sa na stránke)
 LOC_RE = re.compile(r"Dev[ií]nska\s+Nov[aá]\s+Ves", re.I)   # adresa inzerátu musí byť v DNV
 OKRES_RE = re.compile(r"okres\s+[A-ZÁ-Ž][\w-]*(?:\s+[IVX]+\b)?")
-COMM_RE = re.compile(r"komerčn|multifunk|\bpriestor(?:y|u|om|ov)?\b|kancelár|obchodn\w+\s+priestor|nebytov|skladov|sklad\b|reštaurác|prevádzk|garážov\w+\s+státie\s+na\s+prenájom|ordinác|showroom|výrobn|hala\b", re.I)
+COMM_RE = re.compile(r"apartm[aá]n\w*|komerčn|multifunk|\bpriestor(?:y|u|om|ov)?\b|kancelár|obchodn\w+\s+priestor|nebytov|skladov|sklad\b|reštaurác|prevádzk|garážov\w+\s+státie\s+na\s+prenájom|ordinác|showroom|výrobn|hala\b", re.I)
+ROOM_RE = re.compile(r"\bhotel\w*|ubytovan|kr[áa]tkodob|samostatn\w*\s+izb|\bizb[ayu]\s+v\s|\d\s*samostatn|podnájom|spolubývaj|spolubyvaj|spoločn\w+\s+(?:kuchyn|byt)|\bizb[ay]\s+na\s+prenájom|prenájom\s+izby", re.I)
 SKIPPED = [0]                                                  # počet inzerátov z inej lokality
 STOP = {"bratislava", "devínska", "devinska", "nová", "nova", "okres", "prenájom",
         "prenajom", "mesiac", "izbový", "izbovy", "izbov", "email", "telefón"}
@@ -117,8 +118,8 @@ def parse_energy(text):
         return "sep", amt
     if incl and not amt:
         return "incl", 0
-    if amt and incl:
-        return "", 0
+    if amt and incl:       # „Energie: 240 € (vrátane energií pre 2 osoby)“ = energie zvlášť so sumou
+        return ("sep", amt) if re.search(r"energi\w*\s*[:\-]\s*\d", t) else ("", 0)
     if apart:
         return "sep?", 0
     return "", 0
@@ -164,7 +165,11 @@ def parse_condition(text):
 
 def parse_text(lid, text):
     price = None
-    m = re.search(r"(\d{1,3}(?:[\s ]\d{3})+|\d{2,5})\s*€\s*/\s*mes", text)
+    m = None
+    for mm in re.finditer(r"(\d{1,3}(?:[\s ]\d{3})+|\d{2,5})\s*€\s*/\s*mes", text):
+        if not re.search(r"\+\s*$", text[max(0, mm.start() - 4):mm.start()]):     # „+ 250 €/mes. energie“ nie je nájom
+            m = mm
+            break
     if m:
         price = int(re.sub(r"\D", "", m.group(1)))
         if not 50 <= price <= 20000:
@@ -212,7 +217,7 @@ def header_fields(node):
         if "€" not in t or "mes" not in t:
             continue
         cls = " ".join(pp.get("class") or [])
-        if price is None and "h3" in cls and not t.startswith("+"):
+        if price is None and not t.startswith("+") and "m²" not in t and "m2" not in t and not re.search(r"energi|poplat|záloh", t, re.I):
             m = re.search(r"(\d{1,3}(?:[\s\u00a0]\d{3})+|\d{2,5})\s*€", t)
             if m:
                 price = int(re.sub(r"\D", "", m.group(1)))
@@ -266,6 +271,11 @@ def parse(html):
             SKIPPED[0] += 1
             if len(DIAG["skipped"]) < 40:
                 DIAG["skipped"].append([lid, urls.get(lid, ""), text[:220]])
+            continue
+        if ROOM_RE.search(titles.get(lid, "")):      # izba v dome/byte nie je samostatný byt
+            SKIPPED[0] += 1
+            if len(DIAG["skipped"]) < 40:
+                DIAG["skipped"].append([lid, urls.get(lid, ""), "(izba) " + titles.get(lid, "")])
             continue
         has_layout = re.search(r"(?<![\d.,])\d\s*izbov\w*\s+byt|garsón", text, re.I)
         if not has_layout and COMM_RE.search(titles.get(lid, "") + " " + text[:200]):   # komerčné priestory nie sú byty
@@ -449,7 +459,7 @@ def enrich(items, today):
     n = ok = 0
     for it in items:
         c = cache.get(it["id"])
-        if c and c.get("v") == 8 and (today - date.fromisoformat(c["d"])).days < DETAIL_TTL:
+        if c and c.get("v") == 10 and (today - date.fromisoformat(c["d"])).days < DETAIL_TTL:
             pass
         elif n < DETAIL_MAX and it.get("url"):
             n += 1
@@ -477,7 +487,7 @@ def enrich(items, today):
                     en, ea = parse_energy(script_text(html))
                 if len(DIAG.setdefault("samples", [])) < 6:
                     DIAG["samples"].append([it["url"], len(t), en, ea, t[:260]])
-                c = {"v": 8, "d": today.isoformat(), "energy": en, "energy_amt": ea,
+                c = {"v": 10, "d": today.isoformat(), "energy": en, "energy_amt": ea,
                      "parking": parse_parking(t), "cond": detail_cond(t)}
                 cache[it["id"]] = c
         if c:
@@ -543,7 +553,7 @@ def finish_events(flats, events, today):
     return allv
 
 
-EXCLUDE_IDS = {"JuOvYGdou7w"}      # natvrdo vyradené inzeráty (ďalšie ID patria do data/exclude.txt)
+EXCLUDE_IDS = {"JuOvYGdou7w", "JuP0VVzBIuC", "JuUpVRqvmOC", "JuQ6D7QW9qS"}      # natvrdo vyradené inzeráty (ďalšie ID patria do data/exclude.txt)
 
 
 def migrate_ids(items):
