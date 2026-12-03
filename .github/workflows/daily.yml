@@ -33,6 +33,9 @@ jobs:
       - name: Zber dát a stavba stránky
         run: python tracker.py
 
+      - name: Kontrola, že stránka vznikla
+        run: test -s docs/index.html && ls -la docs
+
       - name: Ulož ladiace údaje pri chybe
         if: failure()
         uses: actions/upload-artifact@v4
@@ -51,7 +54,7 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: docs
 
