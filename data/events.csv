@@ -12,7 +12,6 @@ date,type,flat_id,note
 2026-11-12,new,JuS77LfvPl1,
 2026-11-12,new,JupdrpINyl0,
 2026-11-12,new,JuXoUuu6fIj,
-2026-11-12,new,JuP0VVzBIuC,
 2026-11-13,price,JuXoUuu6fIj,730 → 800 €
 2026-11-13,gone,JuoQoOmFoVR,overenie: inzerát už nie je aktuálny
 2026-11-13,rented,JuA9BBb6fPf,overenie: inzerát už nie je aktuálny
@@ -34,12 +33,9 @@ date,type,flat_id,note
 2026-11-23,relist,Juyk9CtuzL4,"nový inzerát Ju2P59CMXnL, zhoda 9"
 2026-11-23,gone,JumVHqhilqz,overenie: inzerát už nie je aktuálny
 2026-11-23,gone,JuCJzQ_LweJ,overenie: inzerát už nie je aktuálny
-2026-11-23,gone,JuP0VVzBIuC,overenie: inzerát už nie je aktuálny
 2026-11-24,new,JuhzJXhVQQg,
 2026-11-24,new,JuZ-D4iDTcW,
 2026-11-24,new,Jukzsaeze05,
-2026-11-25,new,JuUpVRqvmOC,
-2026-11-25,new,JuQ6D7QW9qS,
 2026-11-25,relist,JuG0P722-8F,"nový inzerát Ju8Temk7p2x, zhoda 9"
 2026-11-25,gone,JukH8pOycPk,overenie: inzerát je označený ako prenajatý
 2026-11-26,gone,Juosj9qL4gp,overenie: inzerát už nie je aktuálny
@@ -49,7 +45,6 @@ date,type,flat_id,note
 2026-11-29,gone,JukoIXtsmEl,overenie: inzerát už nie je aktuálny
 2026-11-29,rented,JumVHqhilqz,overenie: inzerát už nie je aktuálny
 2026-11-29,rented,JuCJzQ_LweJ,overenie: inzerát už nie je aktuálny
-2026-11-29,rented,JuP0VVzBIuC,overenie: inzerát už nie je aktuálny
 2026-11-30,new,Ju-k8SPSBFN,
 2026-11-30,back,Juosj9qL4gp,chýbal od 2026-11-25
 2026-11-30,price,Juyk9CtuzL4,900 → 850 €
@@ -60,5 +55,11 @@ date,type,flat_id,note
 2026-12-02,gone,Ju5ujFEX7M-,overenie: inzerát už nie je aktuálny
 2026-12-02,rented,JukH8pOycPk,overenie: inzerát je označený ako prenajatý
 2026-12-02,rented,JuG0P722-8F,overenie: inzerát už nie je aktuálny
+2026-12-03,price,Jukzsaeze05,130 → 677 €
+2026-12-03,price,JupdrpINyl0,250 → 1050 €
+2026-12-03,price,JuoY7YSmIFt,150 → 690 €
+2026-12-03,price,JuS77LfvPl1,840 → 690 €
+2026-12-03,price,Ju5K6auaLa4,650 → 500 €
+2026-12-03,price,JuPJg0VA0FU,700 → 550 €
 2026-12-03,gone,Jux7obKIWvb,overenie: inzerát už nie je aktuálny
 2026-12-03,gone,JuhzJXhVQQg,overenie: inzerát už nie je aktuálny
